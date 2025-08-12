@@ -1,0 +1,434 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+
+void main() {
+  runApp(const RomanticApp());
+}
+
+class RomanticApp extends StatelessWidget {
+  const RomanticApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Romantic Animation',
+      debugShowCheckedModeBanner: false,
+      home: RomanticHomePage(),
+    );
+  }
+}
+
+class RomanticHomePage extends StatefulWidget {
+  @override
+  State<RomanticHomePage> createState() => _RomanticHomePageState();
+}
+
+class _RomanticHomePageState extends State<RomanticHomePage>
+    with TickerProviderStateMixin {
+  // Yurakcha bosildimi?
+  bool _heartPressed = false;
+
+  // Animatsiyalar uchun controllerlar
+  late AnimationController _heartSpinController;
+  late AnimationController _heartDropController;
+  late AnimationController _treeGrowController;
+  late AnimationController _branchGrowController;
+  late AnimationController _leafGrowController;
+  late AnimationController _screenShiftController;
+
+  // She'r yozilishi uchun
+  String poem =
+      "Sen bilan o‘tgan har bir kun,\nBaxtli, yorqin, go‘zal tun.\nBizning sevgimiz abadiy,\nSanashga yetmaydi bir umr.";
+  String visiblePoem = "";
+  int poemIndex = 0;
+  Timer? poemTimer;
+
+  // Sevgi boshlanish vaqti
+  DateTime loveSince = DateTime(2022, 2, 14, 18, 30, 0);
+  Duration loveDuration = Duration();
+
+  Timer? durationTimer;
+
+  @override
+  void initState() {
+    super.initState();
+
+    // Yurakcha aylanishi
+    _heartSpinController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 800),
+    );
+
+    // Yurakcha tushishi
+    _heartDropController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    );
+
+    // Daraxt o'sishi
+    _treeGrowController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 800),
+    );
+    _branchGrowController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 700),
+    );
+    _leafGrowController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1000),
+    );
+
+    // Ekran siljishi
+    _screenShiftController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 800),
+    );
+
+    // Sevgi davomiyligi sanog'i
+    durationTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      setState(() {
+        loveDuration = DateTime.now().difference(loveSince);
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _heartSpinController.dispose();
+    _heartDropController.dispose();
+    _treeGrowController.dispose();
+    _branchGrowController.dispose();
+    _leafGrowController.dispose();
+    _screenShiftController.dispose();
+    poemTimer?.cancel();
+    durationTimer?.cancel();
+    super.dispose();
+  }
+
+  void onHeartTap() async {
+    if (_heartPressed) return;
+    setState(() {
+      _heartPressed = true;
+    });
+    _heartSpinController.forward();
+    await Future.delayed(const Duration(milliseconds: 800));
+    _heartDropController.forward();
+    await Future.delayed(const Duration(milliseconds: 900));
+    _treeGrowController.forward();
+    await Future.delayed(const Duration(milliseconds: 800));
+    _branchGrowController.forward();
+    await Future.delayed(const Duration(milliseconds: 700));
+    _leafGrowController.forward();
+    await Future.delayed(const Duration(milliseconds: 1000));
+    _screenShiftController.forward();
+
+    // She'r yozilishini boshlash
+    poemTimer = Timer.periodic(const Duration(milliseconds: 60), (timer) {
+      setState(() {
+        if (poemIndex < poem.length) {
+          visiblePoem += poem[poemIndex];
+          poemIndex++;
+        } else {
+          timer.cancel();
+        }
+      });
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Xiaomi 13c ekrani uchun mos proporsiya (~ 6.74", 720x1600 px, 20:9)
+    final screenWidth = MediaQuery.of(context).size.width;
+    final screenHeight = MediaQuery.of(context).size.height;
+    // Yurak va daraxt uchun joylashuv
+    final double baseCenterX = screenWidth * 0.5;
+    final double baseCenterY = screenHeight * 0.40;
+    final double shiftedCenterX = screenWidth * 0.70;
+    final double groundY = screenHeight * 0.62;
+
+    return Scaffold(
+      body: Stack(
+        children: [
+          // Orqa fon
+          AnimatedBuilder(
+            animation: _screenShiftController,
+            builder: (context, child) {
+              return Transform.translate(
+                offset: Offset(
+                  -_screenShiftController.value * screenWidth * 0.18,
+                  0,
+                ),
+                child: child,
+              );
+            },
+            child: Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    Color(0xFFf7c6d9),
+                    Color(0xFFe3ffe3),
+                    Color(0xFFcde7ff),
+                  ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+              ),
+            ),
+          ),
+
+          // Daraxt va yurak animatsiyalari
+          AnimatedBuilder(
+            animation: Listenable.merge([
+              _heartSpinController,
+              _heartDropController,
+              _treeGrowController,
+              _branchGrowController,
+              _leafGrowController,
+              _screenShiftController,
+            ]),
+            builder: (context, child) {
+              // Yurakning joylashuvi
+              double heartY =
+                  baseCenterY + _heartDropController.value * (groundY - baseCenterY - 28);
+              double heartAngle = _heartSpinController.value * 2 * 3.14159;
+              double centerX = baseCenterX +
+                  (shiftedCenterX - baseCenterX) * _screenShiftController.value;
+
+              // Daraxt chiqish animatsiyasi
+              double treeGrow = _treeGrowController.value;
+              double branchGrow = _branchGrowController.value;
+              double leafGrow = _leafGrowController.value;
+
+              return Stack(
+                children: [
+                  // Daraxt (poya, shoxlar, barg-yuraklar)
+                  if (_heartPressed)
+                    CustomPaint(
+                      painter: TreePainter(
+                        grow: treeGrow,
+                        branch: branchGrow,
+                        leaf: leafGrow,
+                      ),
+                      size: Size(screenWidth, screenHeight),
+                      // Daraxt yurakdan chiqadi
+                      child: Container(),
+                      foregroundPainter: null,
+                    ),
+                  // Yurak
+                  if (!_heartDropController.isCompleted)
+                    Positioned(
+                      left: centerX - 28,
+                      top: heartY - 28,
+                      child: GestureDetector(
+                        onTap: onHeartTap,
+                        child: Transform.rotate(
+                          angle: heartAngle,
+                          child: HeartWidget(size: 56, color: Colors.redAccent),
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+
+          // Sevgi davomiyligi sanog'i (pastda)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 24,
+            child: Center(
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 18),
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.74),
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                child: Text(
+                  _formatDuration(loveDuration),
+                  style: const TextStyle(
+                    fontSize: 18,
+                    color: Colors.black87,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 1.1,
+                  ),
+                ),
+              ),
+            ),
+          ),
+
+          // She'r (yuqorida, harfma-harf animatsiya)
+          Positioned(
+            left: 28,
+            right: 28,
+            top: 34,
+            child: AnimatedOpacity(
+              duration: const Duration(milliseconds: 400),
+              opacity: _leafGrowController.isCompleted ? 1 : 0,
+              child: Text(
+                visiblePoem,
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w500,
+                  color: Color(0xFFB00047),
+                  fontFamily: 'Georgia',
+                  height: 1.26,
+                  letterSpacing: 0.9,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _formatDuration(Duration d) {
+    int days = d.inDays;
+    int hours = d.inHours % 24;
+    int minutes = d.inMinutes % 60;
+    int seconds = d.inSeconds % 60;
+    return "Sevgimiz davom etmoqda: $days kun $hours soat $minutes minut $seconds sekund";
+  }
+}
+
+// Yurakcha widgeti
+class HeartWidget extends StatelessWidget {
+  final double size;
+  final Color color;
+
+  const HeartWidget({super.key, required this.size, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      size: Size(size, size),
+      painter: HeartPainter(color),
+    );
+  }
+}
+
+class HeartPainter extends CustomPainter {
+  final Color color;
+  HeartPainter(this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = color;
+    final width = size.width;
+    final height = size.height;
+    final path = Path();
+    path.moveTo(width / 2, height * 0.86);
+    path.cubicTo(
+      width * 1.07, height * 0.62,
+      width * 0.81, height * 0.17,
+      width / 2, height * 0.34,
+    );
+    path.cubicTo(
+      width * 0.19, height * 0.17,
+      width * -0.07, height * 0.62,
+      width / 2, height * 0.86,
+    );
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant HeartPainter oldDelegate) => false;
+}
+
+// Daraxt chizuvchi painter
+class TreePainter extends CustomPainter {
+  final double grow;   // 0..1
+  final double branch; // 0..1
+  final double leaf;   // 0..1
+
+  TreePainter({required this.grow, required this.branch, required this.leaf});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final centerX = size.width * 0.70;
+    final groundY = size.height * 0.62;
+    final treeHeight = size.height * 0.28 * grow;
+
+    // Poya (stvol)
+    if (grow > 0) {
+      final paint = Paint()
+        ..color = const Color(0xFF38B000)
+        ..strokeWidth = 10
+        ..strokeCap = StrokeCap.round;
+      canvas.drawLine(
+        Offset(centerX, groundY),
+        Offset(centerX, groundY - treeHeight),
+        paint,
+      );
+    }
+
+    // Shoxlar
+    if (branch > 0) {
+      final paint = Paint()
+        ..color = const Color(0xFF38B000)
+        ..strokeWidth = 6
+        ..strokeCap = StrokeCap.round;
+      // Chap shox
+      canvas.drawLine(
+        Offset(centerX, groundY - treeHeight * 0.54),
+        Offset(centerX - 38 * branch, groundY - treeHeight * 0.88 * branch),
+        paint,
+      );
+      // O'ng shox
+      canvas.drawLine(
+        Offset(centerX, groundY - treeHeight * 0.66),
+        Offset(centerX + 37 * branch, groundY - treeHeight * 1.03 * branch),
+        paint,
+      );
+    }
+
+    // Barg-yuraklar (rangli)
+    if (leaf > 0) {
+      final double leafSize = 26;
+      final List<Color> colors = [
+        Colors.yellow.shade600,
+        Colors.redAccent,
+        Colors.purpleAccent,
+        Colors.pinkAccent,
+      ];
+      // Chap shoxda yurak
+      var pos1 = Offset(centerX - 38, groundY - treeHeight * 0.88);
+      _drawLeaf(canvas, pos1, leafSize, colors[0], leaf);
+      // O'ng shoxda yurak
+      var pos2 = Offset(centerX + 37, groundY - treeHeight * 1.03);
+      _drawLeaf(canvas, pos2, leafSize, colors[1], leaf);
+      // Yuqorida yurak
+      var pos3 = Offset(centerX, groundY - treeHeight - 21);
+      _drawLeaf(canvas, pos3, leafSize, colors[2], leaf);
+      // O'rtada kichik yurak
+      var pos4 = Offset(centerX, groundY - treeHeight * 0.55);
+      _drawLeaf(canvas, pos4, leafSize * 0.7, colors[3], leaf);
+    }
+  }
+
+  void _drawLeaf(Canvas canvas, Offset pos, double size, Color color, double t) {
+    final paint = Paint()..color = color.withOpacity(t);
+    final half = size / 2;
+    final path = Path();
+    path.moveTo(pos.dx, pos.dy + half);
+    path.cubicTo(
+      pos.dx + half, pos.dy + half * 0.5,
+      pos.dx + half, pos.dy - half * 0.8,
+      pos.dx, pos.dy - half * 0.2,
+    );
+    path.cubicTo(
+      pos.dx - half, pos.dy - half * 0.8,
+      pos.dx - half, pos.dy + half * 0.5,
+      pos.dx, pos.dy + half,
+    );
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(TreePainter oldDelegate) =>
+      oldDelegate.grow != grow ||
+      oldDelegate.branch != branch ||
+      oldDelegate.leaf != leaf;
+}
